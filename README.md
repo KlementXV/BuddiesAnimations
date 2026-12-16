@@ -1,237 +1,149 @@
-# BotAnimations
+# BuddiesAnimations
 
-[![CI](https://github.com/KlementXV/BotAnimations/actions/workflows/ci.yml/badge.svg)](https://github.com/KlementXV/BotAnimations/actions/workflows/ci.yml)
+[![CI](https://github.com/KlementXV/BuddiesAnimations/actions/workflows/ci.yml/badge.svg)](https://github.com/KlementXV/BuddiesAnimations/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Swift 6](https://img.shields.io/badge/Swift-6-orange.svg)
 ![iOS 17+ | macOS 14+](https://img.shields.io/badge/platforms-iOS%2017%2B%20%7C%20macOS%2014%2B-lightgrey.svg)
 
-BotAnimations is a SwiftUI package for adding animated mascots to an iOS 17+ or macOS 14+ app. Shapes and expressions are drawn at runtime, with no external dependencies.
+Animated [Murmur](https://github.com/getumbrel/murmur) Buddies for SwiftUI. Each one is drawn at runtime, with no image assets or dependencies, and shows what your assistant is doing: listening, thinking, speaking, waiting and more.
 
-![Built-in mascots](docs/images/mascots.png)
+![Four Buddies greeting, flipping, spinning and celebrating](docs/images/gestures.gif)
 
-## Try the demo
+## Install
 
-Open `Demo/BotAnimationsDemo.xcodeproj` in Xcode, choose the `BotAnimationsDemo` scheme, and run it on **My Mac** or an iOS simulator. The demo app, Bot Studio, is in French. Its **Mouvement** (Motion), **Style** and **Yeux** (Eyes) tabs let you combine settings and see the result on the mascot. **Copier le code** (Copy code) exports a SwiftUI view with the selected style, motion and expression.
+Requires iOS 17 or macOS 14, and a Swift 6 toolchain.
 
-<p align="center">
-  <img src="docs/images/studio-orbit.png" width="280" alt="Bot Studio with the Orbit mascot">
-  &nbsp;&nbsp;
-  <img src="docs/images/studio-ghost.png" width="280" alt="Bot Studio Style tab with the Ghost mascot and its sheet motion slider">
-</p>
+In Xcode, choose **File → Add Package Dependencies…**, paste `https://github.com/KlementXV/BuddiesAnimations`, select the `main` branch and add the `BuddiesAnimations` product to your target.
 
-## Add the package
-
-In your Xcode project, choose **File → Add Package Dependencies**, paste `https://github.com/KlementXV/BotAnimations`, then add the `BotAnimations` product to your app target. The package uses Swift 6.
-
-With Swift Package Manager, add the dependency to `Package.swift`:
+In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/KlementXV/BotAnimations", from: "1.0.0")
+dependencies: [
+    .package(url: "https://github.com/KlementXV/BuddiesAnimations", branch: "main")
+],
+targets: [
+    .target(name: "MyApp", dependencies: ["BuddiesAnimations"])
+]
 ```
 
-Use `branch: "main"` instead to follow the latest changes before the next release.
+You can also [build a static XCFramework](#static-xcframework).
+
+## Quick start
 
 ```swift
-import BotAnimations
+import BuddiesAnimations
 import SwiftUI
 
-struct AssistantMascot: View {
-    let isSpeaking: Bool
-    let speechLevel: Double  // From 0 to 1
+struct Assistant: View {
+    let state: BotState
+    @State private var gesture: BotBodyAction?
 
     var body: some View {
-        BotView(
-            style: .orbit,
-            state: isSpeaking ? .speaking : .listening,
-            gaze: BotGaze(x: 0.35, y: -0.15),
-            intensity: speechLevel
-        )
-        .frame(width: 160, height: 160)
-        .accessibilityLabel("Assistant")
-    }
-}
-```
-
-| State | Motion |
-| --- | --- |
-| `.idle` | Breathing and blinking |
-| `.listening` | Attentive tilt with open eyes |
-| `.thinking` | Gaze searching upward and to the sides |
-| `.speaking` | Body pulses driven by `intensity` |
-| `.reading` | Lowered gaze that sweeps each line from left to right, then returns to the next line |
-| `.happy` | Cheerful bounce |
-| `.sad` | Slumped body, lowered gaze and long sighs |
-| `.surprised` | A startle on entering the state, then a stretched body and wide-open eyes |
-| `.resting` | Closed eyes and slow breathing |
-| `.loading` | The mascot shrinks into a dot between three animated dots |
-
-![The Orbit mascot in each state](docs/images/states.png)
-
-`BotGaze` takes axes from `-1` to `1`. Positive values point right and down. An explicit target overrides the spontaneous gaze, including `.center`. Pass `nil` when tracking ends to return to the current state's gaze. Your app drives `state`, `gaze` and `intensity` from its own events or audio levels. `BotView` interpolates changes of state, expression and gaze. Still poses are available with `isAnimated: false`, and are used automatically when the system **Reduce Motion** setting is on.
-
-## Adjust idle motion
-
-`idleMotion` is a `Double` from `0.0` to `1.0`. At `0.0`, spontaneous breathing, tilting and gaze stop in the `.idle` and `.resting` states. `0.5` is the default, and `1.0` exaggerates these movements. In Bot Studio, the **Mouvement → Mobilité au repos** slider lets you try values in between.
-
-```swift
-BotView(style: .orbit, state: .idle, idleMotion: 0.25)
-```
-
-At `0.0`, your app can still direct the gaze and trigger one-shot gestures. The system **Reduce Motion** setting takes precedence over idle motion.
-
-## Adjust blink speed
-
-`blinkSpeed` sets the speed of automatic blinks, independently of `idleMotion`. `0.0` turns them off, `1.0` is the default rhythm, and `2.0` blinks twice as fast. The **Yeux → Vitesse du clignement** slider accepts any value in between.
-
-```swift
-BotView(style: .orbit, state: .idle, idleMotion: 0, blinkSpeed: 0.75)
-```
-
-## Freeze the mascot
-
-`isFrozen` keeps the last displayed pose, including the eyes, gaze and loading dots, and stops the `TimelineView` that supplies animation frames. With `isFrozen: true` from the start, the mascot begins in a still pose. When freezing is turned off, the mascot catches up with the current settings and state. One-shot gestures play once the mascot is active.
-
-```swift
-BotView(style: .orbit, state: .loading, isFrozen: isSavingEnergy)
-```
-
-In Bot Studio, this setting is under **Mouvement → Mode figé**.
-
-## Show loading
-
-Pass `.loading` while waiting, then return to the state you want. The mascot hops and spins in place to the right. It turns to its profile, then its back, before facing front again and landing as the center dot. The dots take on its color or gradient. The view keeps its frame during the transition. With **Reduce Motion**, the three dots stay still.
-
-When loading ends, the dots merge. The silhouette re-forms with a slight turn to the right, and the eyes open as the mascot faces front again.
-
-```swift
-struct RequestMascot: View {
-    let isLoading: Bool
-
-    var body: some View {
-        BotView(style: .orbit, state: isLoading ? .loading : .idle)
+        BotView(style: .atlas, state: state, bodyAction: gesture)
             .frame(width: 120, height: 120)
+            .onTapGesture { gesture = BotBodyAction(.greet) }
     }
 }
 ```
 
-## Trigger a body gesture
+Change `state` and the Buddy moves smoothly to its new pose.
 
-The available body gestures are the jump in place (`.jump`), the spinning jump (`.spinningJump`), the forward flip (`.salto`), the double-spin jump (`.doubleSpin`), the nod (`.nod`), the head shake (`.shakeHead`), the greeting (`.greet`) and the celebration (`.celebrate`). Bot Studio lists them in its **Mouvement** tab.
+## Choose a Buddy
 
-![The forward flip, frame by frame](docs/images/salto.png)
+![The eight preset Buddies](docs/images/presets.png)
 
-In your app, create a new `BotBodyAction` each time you trigger one. The gesture plays once, then the mascot resumes its current motion. Gestures are paused during loading and while **Reduce Motion** is on.
-
-```swift
-struct JumpingMascot: View {
-    @State private var bodyAction: BotBodyAction?
-
-    var body: some View {
-        VStack {
-            BotView(style: .orbit, state: .listening, bodyAction: bodyAction)
-                .frame(width: 160, height: 160)
-
-            Button("Jump") { bodyAction = BotBodyAction(.jump) }
-            Button("Forward flip") { bodyAction = BotBodyAction(.salto) }
-        }
-    }
-}
-```
-
-In Bot Studio, select a body or eye gesture to inspect it on a still pose. The preview can play it in slow motion, pause it, or scrub to any moment with the slider. In SwiftUI, `animationPreview: BotAnimationPreview(elapsed: 0.25)` shows a gesture passed to `BotView` a quarter of a second in. Its `duration` property gives its length in seconds.
-
-## Draw a mascot
-
-Use one of the built-in styles (`.orbit`, `.pebble`, `.spark`, `.droplet`) or create your own. The body accepts a solid color or a linear gradient with an angle in degrees. A `0°` gradient runs from left to right and a `90°` gradient from top to bottom.
-
-The **Dome** (`.dome`), **Double dome** (`.doubleDome`), **Bean** (`.bean`) and **Rosette** (`.rosette`) models are available in the Bot Studio gallery and in `BotStyle`. Their outlines can also be used on their own through `BotSilhouette`. Both domes reuse the arch motif of [Murmur's Buddies](https://github.com/getumbrel/murmur/blob/master/docs/DESIGN.md#buddy).
-
-The **Ghost** model (`.ghost`) is offered in the same places. Its sheet flutters on its own: the hem ripples, shivers and sways while the head stays still. Use `.ghost(sheetMotion:)` to choose how much it moves, from `0` (still) to `2` (twice the default). `.ghost` is the same as `sheetMotion: 1`.
+Use one of the eight presets, also listed in `BotStyle.presets`, or generate your own:
 
 ```swift
-BotStyle(silhouette: .ghost(sheetMotion: 1.5), bodyFill: .solid(.mint))
+BotStyle(seed: "basil", hue: 160)                      // accessory chosen by the seed
+BotStyle(seed: "basil", hue: 160, accessory: .sprout)  // accessory chosen by you
 ```
 
-**Beacon** (`.beacon`), **Sprout** (`.sprout`) and **Tuft** (`.tuft`) form a family inspired by Murmur's Buddies. They share an arched body, two small feet, capsule eyes and soft lighting. Bot Studio shows them under **Mascottes inspirées de Murmur**.
+- **`seed`** sets the proportions, face and rhythm. The same seed gives the same Buddy on every device, so an agent's identifier works well.
+- **`hue`** is an OKLCH angle in degrees. `BotStyle.hues` lists the twelve hues of Murmur's palette.
+- **`accessory`** is `.none`, `.sprout`, `.tuft` or `.antenna`.
 
-The built-in silhouettes also include `.heart`, `.cloud`, `.roundedRectangle(cornerRadius:)` and `.polygon(sides:rounding:)`. The rectangle's radius ranges from `0` to `0.5` of its shorter side, and the polygon accepts 3 to 16 sides. The superellipse (`.superellipse(exponent:)`) goes from an oval to a soft square as its exponent goes from 2 to 8. The star (`.star(points:innerRadius:)`) accepts 3 to 12 points and an inner radius from `0.4` to `0.85` of the outer radius. For a freeform shape, pass a `BotSilhouette { rect in … }` closure that returns a `Path` inside the given rectangle.
+## States
 
-Eyes can be capsules, circles, ovals, rounded squares or diamonds. Their spacing, size and vertical offset are fractions of the body size. When you omit `eyeVerticalOffset`, the style uses the height the silhouette recommends. Placement adjusts to keep both eyes together inside the outline when the gaze or their size brings them close to its edge. Bot Studio lets you adjust their width, height and vertical position.
+![The fifteen states](docs/images/states.png)
 
-To give a mascot wings, add `wings: .feathered` or `wings: .butterfly` to any silhouette. Bot Studio lets you choose the wing type, size and hinge point. When their color is omitted, wings use the body fill. They fold away during the transition to the loading dots.
+| State | What the Buddy does |
+| --- | --- |
+| `.idle` | Breathes, blinks and glances around |
+| `.listening` | Nods along with open eyes |
+| `.thinking` | Looks up and to the side |
+| `.working` | Makes quick double hops while scanning from side to side |
+| `.waiting` | Glows and bounces to ask for attention |
+| `.speaking` | Pulses with the strength set by `intensity` |
+| `.done` | Leaps once, then smiles and sways |
+| `.error` | Shivers, then slumps |
+| `.offline` | Turns grey and sleeps |
+| `.reading` | Sweeps its eyes along lines of text |
+| `.happy` | Bounces and sways with smiling eyes |
+| `.sad` | Droops and sighs |
+| `.surprised` | Startles, then stays stretched with wide eyes |
+| `.resting` | Rests with closed eyes |
+| `.loading` | Collapses into a three-dot activity indicator |
+
+## Gestures and expressions
+
+Gestures play once over the current state. Each action has its own identity, so create a new one to replay a gesture:
 
 ```swift
-import BotAnimations
-import SwiftUI
-
-let customStyle = BotStyle(
-    silhouette: .polygon(sides: 6, rounding: 0.25),
-    bodyFill: .linearGradient(start: .pink, end: .purple, angle: 45),
-    eyeColor: .white,
-    eyeSpacing: 0.25,
-    eyeWidth: 0.13,
-    eyeHeight: 0.20,
-    eyeShape: .oval
-)
+bodyAction = BotBodyAction(.salto)
+eyeAction = BotEyeAction(.winkLeft)
 ```
 
-Existing code that uses `bodyColor` still works. Assigning `style.bodyColor` applies a solid color. Use `style.bodyFill` to change the gradient.
+- **Body** (`bodyAction`): `.jump`, `.spinningJump`, `.salto`, `.doubleSpin`, `.nod`, `.shakeHead`, `.greet`, `.celebrate`
+- **Eyes** (`eyeAction`): `.blink`, `.doubleBlink`, `.winkLeft`, `.winkRight`, `.lookAround`, `.eyeRoll`
 
-## Animate the eyes
+Gestures do not play during `.loading`.
 
-The `expression` parameter combines any body motion with a neutral, happy, surprised, skeptical, focused, sleepy or sad look. `.automatic` uses the expression that goes with the motion.
+Set `expression` to override the eyes of the current state: `.neutral`, `.joyful`, `.surprised`, `.skeptical`, `.focused`, `.sleepy` or `.sad`. The default, `.automatic`, follows the state.
 
-For a one-shot gesture, pass a `BotEyeAction`. Create a new action each time to replay the same gesture. The available gestures are a single or double blink, a wink on either side (as seen from the front), a wandering look and an eye roll. A new gesture starts from the visible pose. The eyes then return to the current expression and gaze.
+## `BotView` options
 
-```swift
-struct ThinkingMascot: View {
-    @State private var eyeAction: BotEyeAction?
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `style` | `.atlas` | Seed, hue and accessory |
+| `state` | `.idle` | Current activity |
+| `gaze` | `nil` | Where to look: `BotGaze(x:y:)`, from −1 (left, up) to 1 (right, down). `nil` lets the state decide |
+| `intensity` | `0.65` | Speech movement, from 0 to 1 |
+| `isAnimated` | `true` | Set to `false` for still poses, such as in a picker |
+| `expression` | `.automatic` | Eye expression |
+| `eyeAction` | `nil` | One-shot eye animation |
+| `bodyAction` | `nil` | One-shot body gesture |
+| `idleMotion` | `0.5` | Movement in `.idle` and `.resting`, from 0 to 1 |
+| `blinkSpeed` | `1` | Automatic blinking, from 0 (off) to 2 (twice as fast) |
+| `isFrozen` | `false` | Pauses on the current pose |
+| `animationPreview` | `nil` | Shows the gestures at a fixed time: `BotAnimationPreview(elapsed:)`, in seconds |
 
-    var body: some View {
-        VStack {
-            BotView(
-                style: customStyle,
-                state: .thinking,
-                expression: .skeptical,
-                eyeAction: eyeAction
-            )
-            .frame(width: 160, height: 160)
+## Accessibility
 
-            Button("Wink left") {
-                eyeAction = BotEyeAction(.winkLeft)
-            }
-        }
-    }
-}
-```
+When the system's Reduce Motion setting is on, Buddies show still poses. VoiceOver reads the label "Buddy" with the current state and expression as its value, in English. Add your own `.accessibilityLabel` and `.accessibilityValue` to change or localize them.
 
-Expressions stay visible with **Reduce Motion**. One-shot gestures are paused while that setting is on or when `isAnimated` is `false`.
+## Migrate from BotAnimations
+
+This package replaces [BotAnimations](https://github.com/KlementXV/BotAnimations). Link the `BuddiesAnimations` product and change the import. Type names such as `BotView` and `BotState` are unchanged, but the mascots are new: replace earlier styles such as `.orbit` with a preset or a seed. Custom silhouettes, wings, companions and the Bot Studio demo app are not included.
 
 ## Development
-
-Run the engine tests from the package root:
 
 ```bash
 swift test
 ```
 
-The demo is in `Demo/BotAnimationsDemo.xcodeproj` and uses the local package. Continuous integration runs the tests and builds the demo for the iOS simulator on every push and pull request.
+### Static XCFramework
 
-### Releases
-
-Push a version tag to publish a release:
+With Xcode installed, run:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+bash Scripts/xcframework.sh
 ```
 
-The release workflow runs the tests, then creates a GitHub release for the tag with notes generated from the merged changes. Tags with a suffix, such as `v1.1.0-beta.1`, are published as prereleases. Swift Package Manager resolves versions from these tags.
+This creates `.build/BuddiesAnimations.xcframework.zip` for iOS devices, the iOS Simulator and macOS. Unzip it, add `BuddiesAnimations.xcframework` to your app target and select **Do Not Embed**. Use either the XCFramework or the Swift package, not both, and keep the included MIT notice.
 
-## Credits
+## Credits and license
 
-The Beacon, Sprout and Tuft mascots and the arched models are inspired by [Murmur's Buddies](https://github.com/getumbrel/murmur/blob/master/docs/DESIGN.md#buddy) (MIT License).
+The Buddies come from [Murmur](https://github.com/getumbrel/murmur) by Umbrel, Inc. The geometry, color conversion and motion curves are adapted from its [`buddy.tsx`](https://github.com/getumbrel/murmur/blob/master/src/ui/buddy.tsx) and [`buddy.css`](https://github.com/getumbrel/murmur/blob/master/src/ui/buddy.css). This is an independent port, not an Umbrel project.
 
-## License
-
-BotAnimations is released under the MIT License. See [LICENSE](LICENSE).
+Released under the [MIT license](LICENSE).

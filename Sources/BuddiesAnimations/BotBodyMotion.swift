@@ -55,10 +55,10 @@ struct BotBodyPose: Equatable {
     var pitch = 0.0
     var offsetX = 0.0
     var rotation = 0.0
-    var wingFlap = 0.0
+    var accessoryRotation = 0.0
     var smile = 0.0
 
-    func applying(to base: BotPose, hasWings: Bool) -> BotPose {
+    func applying(to base: BotPose) -> BotPose {
         var pose = base
         let stretch = 1 + squash
         pose.offsetX += offsetX
@@ -71,9 +71,7 @@ struct BotBodyPose: Equatable {
         pose.eyeOpen *= 1 - 0.44 * smile
         pose.eyeWidth *= 1 + 0.20 * smile
         pose.eyeArch += (0.95 - pose.eyeArch) * smile
-        if hasWings {
-            pose.wingFlap += wingFlap - 50 * max(0, -offsetY)
-        }
+        pose.accessoryRotation += accessoryRotation - 50 * max(0, -offsetY)
         return pose
     }
 }
@@ -101,7 +99,7 @@ enum BotBodyMotion {
             pitch: source.pitch * carry,
             offsetX: source.offsetX * carry,
             rotation: source.rotation * carry,
-            wingFlap: source.wingFlap * carry,
+            accessoryRotation: source.accessoryRotation * carry,
             smile: source.smile * carry
         )
         guard let animation else { return pose }
@@ -131,7 +129,7 @@ enum BotBodyMotion {
             let wave = sin(4 * .pi * progress) * sin(.pi * progress)
             pose.offsetX += 0.042 * lean
             pose.rotation += 13 * lean + 5 * wave
-            pose.wingFlap += 16 * wave - 8 * lean
+            pose.accessoryRotation += 16 * wave - 8 * lean
             pose.smile = min(1, pose.smile + 0.54 * lean)
         case .celebrate:
             let first = pulse(elapsed, from: 0.07, peak: 0.25, to: 0.48)
@@ -141,7 +139,7 @@ enum BotBodyMotion {
             pose.offsetY += -0.14 * first - 0.10 * second + 0.024 * land
             pose.squash += 0.11 * land - 0.065 * (first + second)
             pose.rotation += 7 * (first - second)
-            pose.wingFlap -= 11 * (first + second)
+            pose.accessoryRotation -= 11 * (first + second)
             let smile = ease(elapsed, from: 0, to: 0.15) * (1 - ease(elapsed, from: 0.71, to: animation.duration))
             pose.smile = min(1, pose.smile + smile)
         }

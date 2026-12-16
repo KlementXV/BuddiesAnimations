@@ -1,5 +1,5 @@
 import XCTest
-@testable import BotAnimations
+@testable import BuddiesAnimations
 
 final class BotLoadingMotionTests: XCTestCase {
     func testLoadingPoseIgnoresExpressionsAndInterpolatesInBothDirections() {

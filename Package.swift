@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "BotAnimations",
+    name: "BuddiesAnimations",
     platforms: [.iOS(.v17), .macOS(.v14)],
-    products: [.library(name: "BotAnimations", targets: ["BotAnimations"])],
+    products: [.library(name: "BuddiesAnimations", targets: ["BuddiesAnimations"])],
     targets: [
-        .target(name: "BotAnimations"),
-        .testTarget(name: "BotAnimationsTests", dependencies: ["BotAnimations"])
+        .target(name: "BuddiesAnimations"),
+        .testTarget(name: "BuddiesAnimationsTests", dependencies: ["BuddiesAnimations"])
     ]
 )

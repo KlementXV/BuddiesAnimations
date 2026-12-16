@@ -1,17 +1,34 @@
 import XCTest
-@testable import BotAnimations
+@testable import BuddiesAnimations
 
 final class BotMotionTests: XCTestCase {
+    private var blinkTime: Double {
+        let traits = BuddyTraits(seed: "")
+        return traits.blink * 0.93 - traits.phase * 7
+    }
+
     func testGazeClampsEachCoordinate() {
         XCTAssertEqual(BotGaze(x: 2, y: -2), BotGaze(x: 1, y: -1))
         XCTAssertEqual(BotGaze(x: .infinity, y: .nan), .center)
     }
 
-    func testBlinkStartsWithOpenEyesAndIsStaggered() {
+    func testBlinkStartsWithOpenEyesAndFollowsTheSeed() {
+        let traits = BuddyTraits(seed: "")
+        XCTAssertFalse(traits.doubleBlink)
         XCTAssertEqual(pose(.idle, at: 0).eyeOpen, 1)
-        XCTAssertLessThan(pose(.idle, at: 2.50).eyeOpen, 0.2)
-        XCTAssertEqual(pose(.idle, at: 2.50, phase: .pi / 2).eyeOpen, 1)
-        XCTAssertEqual(pose(.idle, at: 2.80).eyeOpen, 1)
+        XCTAssertLessThan(pose(.idle, at: blinkTime).eyeOpen, 0.2)
+        XCTAssertEqual(pose(.idle, at: blinkTime, phase: .pi / 2).eyeOpen, 1)
+        XCTAssertEqual(pose(.idle, at: blinkTime + 0.2).eyeOpen, 1)
+        XCTAssertLessThan(pose(.idle, at: blinkTime + traits.blink).eyeOpen, 0.2)
+
+        let double = BuddyTraits(seed: "alpha")
+        XCTAssertTrue(double.doubleBlink)
+        func openness(at fraction: Double) -> Double {
+            pose(.idle, at: double.blink * fraction - double.phase * 7, traits: double).eyeOpen
+        }
+        XCTAssertLessThan(openness(at: 0.865), 0.2)
+        XCTAssertEqual(openness(at: 0.91), 1)
+        XCTAssertLessThan(openness(at: 0.955), 0.2)
     }
 
     func testZeroIdleMotionKeepsBodyStillAndAllowsExplicitGestures() {
@@ -27,30 +44,46 @@ final class BotMotionTests: XCTestCase {
         XCTAssertLessThan(BotMotion.apply(.blink, to: stationary, elapsed: 0.08).eyeOpen, stationary.eyeOpen)
     }
 
-    func testIdleMotionScalesBreathingRotationAndGaze() {
+    func testIdleMotionScalesBreathingAccessoryAndGaze() {
         for state in [BotState.idle, .resting] {
             let stationary = pose(state, at: 0.43, idleMotion: 0)
             let gentle = pose(state, at: 0.43, idleMotion: 0.25)
             let regular = pose(state, at: 0.43, idleMotion: 0.50)
             let lively = pose(state, at: 0.43, idleMotion: 1)
 
-            XCTAssertLessThan(abs(gentle.rotation - stationary.rotation), abs(regular.rotation - stationary.rotation))
-            XCTAssertGreaterThan(abs(lively.rotation - stationary.rotation), abs(regular.rotation - stationary.rotation))
-            XCTAssertEqual(lively.offsetY - stationary.offsetY, 3 * (regular.offsetY - stationary.offsetY), accuracy: 1e-12)
+            XCTAssertLessThan(abs(gentle.scaleY - stationary.scaleY), abs(regular.scaleY - stationary.scaleY))
+            XCTAssertEqual(lively.scaleY - stationary.scaleY, 3 * (regular.scaleY - stationary.scaleY), accuracy: 1e-12)
+            XCTAssertEqual(lively.accessoryRotation, 3 * regular.accessoryRotation, accuracy: 1e-12)
         }
 
-        XCTAssertLessThan(abs(pose(.idle, at: 0.43, idleMotion: 0.25).gazeX), abs(pose(.idle, at: 0.43).gazeX))
+        let traits = BuddyTraits(seed: "")
+        let glance = traits.glance * 0.48 - traits.phase * 10
+        XCTAssertEqual(pose(.idle, at: glance).gazeX * 0.12, -0.035, accuracy: 1e-12)
+        XCTAssertLessThan(abs(pose(.idle, at: glance, idleMotion: 0.25).gazeX), abs(pose(.idle, at: glance).gazeX))
+    }
+
+    func testEachSeedHasItsOwnTiltAndBreathingClock() {
+        for style in BotStyle.presets {
+            let traits = style.traits
+            let time = 2.5 * traits.breath - traits.phase * 10
+            let idle = pose(.idle, at: time, traits: traits)
+            XCTAssertEqual(idle.rotation, traits.tilt)
+            XCTAssertEqual(idle.scaleX, 0.994, accuracy: 1e-8)
+            XCTAssertEqual(idle.scaleY, 1.02, accuracy: 1e-8)
+            XCTAssertEqual(pose(.listening, at: time, traits: traits).rotation, traits.tilt + 3 * traits.side)
+            XCTAssertEqual(pose(.offline, at: time, traits: traits).accessoryRotation, 32 * traits.side)
+        }
     }
 
     func testAutomaticBlinkSpeedChangesCadenceIndependentlyOfIdleMotion() {
-        let standardBlink = pose(.idle, at: 2.50).eyeOpen
+        let standardBlink = pose(.idle, at: blinkTime).eyeOpen
         XCTAssertLessThan(standardBlink, 0.2)
-        XCTAssertEqual(pose(.idle, at: 1.25).eyeOpen, 1)
-        XCTAssertEqual(pose(.idle, at: 1.25, idleMotion: 0, blinkSpeed: 2).eyeOpen, standardBlink)
-        XCTAssertEqual(pose(.idle, at: 5, idleMotion: 1, blinkSpeed: 0.5).eyeOpen, standardBlink)
+        XCTAssertEqual(pose(.idle, at: blinkTime / 2).eyeOpen, 1)
+        XCTAssertEqual(pose(.idle, at: blinkTime / 2, idleMotion: 0, blinkSpeed: 2).eyeOpen, standardBlink)
+        XCTAssertEqual(pose(.idle, at: blinkTime * 2, idleMotion: 1, blinkSpeed: 0.5).eyeOpen, standardBlink)
 
-        let noBlink = pose(.idle, at: 2.50, blinkSpeed: 0)
-        let blink = pose(.idle, at: 2.50)
+        let noBlink = pose(.idle, at: blinkTime, blinkSpeed: 0)
+        let blink = pose(.idle, at: blinkTime)
         XCTAssertEqual(noBlink.eyeOpen, 1)
         XCTAssertEqual(noBlink.offsetY, blink.offsetY)
         XCTAssertEqual(noBlink.rotation, blink.rotation)
@@ -58,19 +91,19 @@ final class BotMotionTests: XCTestCase {
     }
 
     func testAutomaticBlinkUsesSuppliedTimeAndRespectsSleepAndReducedMotion() {
-        XCTAssertLessThan(pose(.idle, at: 0, blinkSpeed: 2, blinkElapsed: 2.50).eyeOpen, 0.2)
-        XCTAssertEqual(pose(.idle, at: 1.25, blinkSpeed: 2, blinkElapsed: 0).eyeOpen, 1)
-        XCTAssertEqual(pose(.idle, at: 2.50, blinkSpeed: 0, blinkElapsed: 2.50).eyeOpen, 1)
-        XCTAssertEqual(pose(.idle, at: 1.25, reduceMotion: true, blinkSpeed: 2, blinkElapsed: 2.50).eyeOpen, 1)
-        XCTAssertEqual(pose(.resting, at: 1.25, blinkSpeed: 2).eyeOpen, pose(.resting, at: 0).eyeOpen)
-        XCTAssertEqual(pose(.idle, at: 1.25, expression: .sleepy, blinkSpeed: 2).eyeOpen, pose(.idle, at: 0, expression: .sleepy).eyeOpen)
+        XCTAssertLessThan(pose(.idle, at: 0, blinkSpeed: 2, blinkElapsed: blinkTime).eyeOpen, 0.2)
+        XCTAssertEqual(pose(.idle, at: blinkTime / 2, blinkSpeed: 2, blinkElapsed: 0).eyeOpen, 1)
+        XCTAssertEqual(pose(.idle, at: blinkTime, blinkSpeed: 0, blinkElapsed: blinkTime).eyeOpen, 1)
+        XCTAssertEqual(pose(.idle, at: blinkTime / 2, reduceMotion: true, blinkSpeed: 2, blinkElapsed: blinkTime).eyeOpen, 1)
+        XCTAssertEqual(pose(.resting, at: blinkTime / 2, blinkSpeed: 2).eyeOpen, pose(.resting, at: 0).eyeOpen)
+        XCTAssertEqual(pose(.idle, at: blinkTime / 2, expression: .sleepy, blinkSpeed: 2).eyeOpen, pose(.idle, at: 0, expression: .sleepy).eyeOpen)
     }
 
     func testAutomaticBlinkSpeedClampsAndFallsBackToDefault() {
-        XCTAssertEqual(pose(.idle, at: 2.50, blinkSpeed: -1), pose(.idle, at: 2.50, blinkSpeed: 0))
-        XCTAssertEqual(pose(.idle, at: 1.25, blinkSpeed: 3), pose(.idle, at: 1.25, blinkSpeed: 2))
-        XCTAssertEqual(pose(.idle, at: 2.50, blinkSpeed: .nan), pose(.idle, at: 2.50))
-        XCTAssertEqual(pose(.idle, at: 2.50, blinkSpeed: .infinity), pose(.idle, at: 2.50))
+        XCTAssertEqual(pose(.idle, at: blinkTime, blinkSpeed: -1), pose(.idle, at: blinkTime, blinkSpeed: 0))
+        XCTAssertEqual(pose(.idle, at: blinkTime / 2, blinkSpeed: 3), pose(.idle, at: blinkTime / 2, blinkSpeed: 2))
+        XCTAssertEqual(pose(.idle, at: blinkTime, blinkSpeed: .nan), pose(.idle, at: blinkTime))
+        XCTAssertEqual(pose(.idle, at: blinkTime, blinkSpeed: .infinity), pose(.idle, at: blinkTime))
     }
 
     func testBlinkClockKeepsItsPhaseAcrossSpeedChangesAndPause() {
@@ -114,49 +147,80 @@ final class BotMotionTests: XCTestCase {
         }
     }
 
-    func testWingsAnimateOnlyWhenRequestedAndPreserveTheRestOfThePose() {
-        for state in BotState.allCases where state != .loading {
-            let plain = pose(state, at: 0.07)
-            var winged = pose(state, at: 0.07, hasWings: true)
+    func testThinkingAndListeningLookInDifferentDirections() {
+        let thinking = pose(.thinking, at: 0.85)
+        let listening = pose(.listening, at: 0.20)
+        XCTAssertGreaterThan(listening.gazeY, 0)
+        XCTAssertLessThan(thinking.gazeY, 0)
+        XCTAssertLessThan(thinking.eyeOpen, listening.eyeOpen)
+        XCTAssertGreaterThan(thinking.sheenProgress, 0)
+        XCTAssertEqual(listening.sheenProgress, 0)
+        XCTAssertEqual(pose(.thinking, at: 2.6).sheenProgress, 0)
+    }
 
-            XCTAssertEqual(plain.wingFlap, 0)
-            XCTAssertNotEqual(winged.wingFlap, 0)
-            winged.wingFlap = 0
-            XCTAssertEqual(winged, plain)
+    func testWorkingHopsTwiceAndTheAccessoryFollowsThrough() {
+        XCTAssertEqual(pose(.working, at: 0.25 * 1.5).offsetY, -0.085, accuracy: 1e-8)
+        XCTAssertEqual(pose(.working, at: 0.54 * 1.5).offsetY, -0.04, accuracy: 1e-8)
+        XCTAssertEqual(pose(.working, at: 1.4).offsetY, 0)
+        XCTAssertEqual(pose(.working, at: 1.5 + 0.25 * 1.5).offsetY, -0.085, accuracy: 1e-8)
+        let rising = pose(.working, at: 0.20 * 1.5)
+        XCTAssertEqual(rising.accessoryRotation, -14, accuracy: 1e-8)
+        XCTAssertEqual(rising.accessoryScaleY, 0.92, accuracy: 1e-8)
+        XCTAssertGreaterThan(rising.sheenProgress, 0)
+        XCTAssertLessThan(rising.gazeX, 0)
+        XCTAssertGreaterThan(pose(.working, at: 1.5).gazeX, 0)
+    }
+
+    func testWaitingPerksUpThenBobsAndGlows() {
+        XCTAssertLessThan(pose(.waiting, at: 0.48 * 0.68).offsetY, 0)
+        XCTAssertEqual(pose(.waiting, at: 1).offsetY, 0)
+        XCTAssertLessThan(pose(.waiting, at: 0.68 + 0.65 * 2.4).offsetY, 0)
+        let low = pose(.waiting, at: 0)
+        let high = pose(.waiting, at: 1.2)
+        XCTAssertGreaterThan(high.glowOpacity, low.glowOpacity)
+        XCTAssertGreaterThan(high.glowScale, low.glowScale)
+        XCTAssertEqual(pose(.waiting, at: 0, reduceMotion: true).glowOpacity, 1)
+    }
+
+    func testCompletionAndErrorReactOnceWhenEnteringTheState() {
+        let peak = 1.2 * 0.46
+        let done = BotMotion.pose(
+            for: .done, elapsed: 40, phase: 0, intensity: 1, reduceMotion: false, stateElapsed: peak
+        )
+        XCTAssertEqual(done.offsetY, -0.18, accuracy: 1e-8)
+        XCTAssertEqual(done.eyeArch, 1)
+        XCTAssertEqual(pose(.done, at: peak + 1.2).offsetY, 0)
+
+        let initial = pose(.error, at: 0.12 * 0.52)
+        XCTAssertLessThan(initial.offsetX, 0)
+        XCTAssertGreaterThan(pose(.error, at: 0.26 * 0.52).offsetX, 0)
+        XCTAssertEqual(pose(.error, at: 0.75).offsetX, 0)
+        XCTAssertLessThan(initial.eyeOpen, 0.5)
+    }
+
+    func testClosedEyesAndExpressionOverrideSurviveReducedMotion() {
+        for state in [BotState.done, .offline] {
+            let still = pose(state, at: 0, reduceMotion: true)
+            XCTAssertEqual(still.eyeArch, state == .done ? 1 : -1)
+            XCTAssertEqual(pose(state, at: blinkTime).eyeOpen, still.eyeOpen)
+            XCTAssertEqual(pose(state, at: 0, reduceMotion: true, expression: .neutral).eyeArch, 0)
         }
     }
 
-    func testWingMotionRespectsIdleMobilityAndReducedMotion() {
-        for state in [BotState.idle, .resting] {
-            let gentle = pose(state, at: 0, phase: .pi / 2, idleMotion: 0.25, hasWings: true).wingFlap
-            let regular = pose(state, at: 0, phase: .pi / 2, hasWings: true).wingFlap
-            let lively = pose(state, at: 0, phase: .pi / 2, idleMotion: 1, hasWings: true).wingFlap
-
-            XCTAssertLessThan(0, gentle)
-            XCTAssertLessThan(gentle, regular)
-            XCTAssertLessThan(regular, lively)
-            XCTAssertLessThanOrEqual(lively, 20)
-            XCTAssertEqual(pose(state, at: 0, phase: .pi / 2, idleMotion: 0, hasWings: true).wingFlap, 0)
-        }
-
-        XCTAssertEqual(pose(.happy, at: 0.07, reduceMotion: true, hasWings: true).wingFlap, 0)
-        XCTAssertEqual(pose(.speaking, at: 0.07, intensity: 0, hasWings: true).wingFlap, 0)
-    }
-
-    func testWingsSettleAsTheMascotEntersLoading() {
-        let opened = pose(.idle, at: 0, phase: .pi / 2, hasWings: true)
-        let loading = pose(.loading, at: 0.07, hasWings: true)
-
-        XCTAssertEqual(opened.wingFlap, 7, accuracy: 1e-12)
-        XCTAssertEqual(loading.wingFlap, 0)
-        XCTAssertEqual(opened.interpolated(to: loading, progress: 0.5).wingFlap, 3.5, accuracy: 1e-12)
+    func testAccessoryAndHaloSettleDuringLoading() {
+        let waiting = pose(.waiting, at: 0.43)
+        let loading = pose(.loading, at: 0.07)
+        let halfway = waiting.interpolated(to: loading, progress: 0.5)
+        XCTAssertEqual(loading, BotPose(loadingProgress: 1))
+        XCTAssertEqual(halfway.accessoryRotation, waiting.accessoryRotation / 2)
+        XCTAssertEqual(halfway.glowOpacity, waiting.glowOpacity / 2)
     }
 
     func testSpeechMovementRespondsToIntensity() {
         let quiet = pose(.speaking, at: 0.20, intensity: 0)
         let loud = pose(.speaking, at: 0.20, intensity: 1)
         XCTAssertEqual(quiet, pose(.speaking, at: 0.80, intensity: 0))
-        XCTAssertLessThan(loud.offsetY, quiet.offsetY)
+        XCTAssertGreaterThan(loud.glowOpacity, quiet.glowOpacity)
         XCTAssertGreaterThan(loud.scaleY, quiet.scaleY)
         XCTAssertEqual(loud, pose(.speaking, at: 0.20, intensity: 2))
     }
@@ -200,7 +264,7 @@ final class BotMotionTests: XCTestCase {
         XCTAssertEqual(joyful.rotation, automatic.rotation)
         XCTAssertGreaterThan(joyful.eyeArch, 0)
         XCTAssertLessThan(joyful.eyeOpen, automatic.eyeOpen)
-        XCTAssertLessThan(pose(.idle, at: 2.50, expression: .joyful).eyeOpen, joyful.eyeOpen)
+        XCTAssertLessThan(pose(.idle, at: blinkTime, expression: .joyful).eyeOpen, joyful.eyeOpen)
     }
 
     func testExplicitExpressionsRemainDistinctWithReducedMotion() {
@@ -340,7 +404,7 @@ final class BotMotionTests: XCTestCase {
         idleMotion: Double = 0.5,
         blinkSpeed: Double = 1,
         blinkElapsed: TimeInterval? = nil,
-        hasWings: Bool = false
+        traits: BuddyTraits = BuddyTraits(seed: "")
     ) -> BotPose {
         BotMotion.pose(
             for: state,
@@ -352,7 +416,7 @@ final class BotMotionTests: XCTestCase {
             idleMotion: idleMotion,
             blinkSpeed: blinkSpeed,
             blinkElapsed: blinkElapsed,
-            hasWings: hasWings
+            traits: traits
         )
     }
 }

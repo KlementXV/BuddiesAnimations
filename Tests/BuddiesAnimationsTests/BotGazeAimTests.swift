@@ -1,5 +1,5 @@
 import XCTest
-@testable import BotAnimations
+@testable import BuddiesAnimations
 
 final class BotGazeAimTests: XCTestCase {
     func testExplicitGazeOverridesAmbientGazeIncludingCenter() {

@@ -1,5 +1,5 @@
 import XCTest
-@testable import BotAnimations
+@testable import BuddiesAnimations
 
 final class BotBodyMotionTests: XCTestCase {
     func testJumpAnticipatesLiftsAndSettlesInPlace() {
@@ -91,9 +91,9 @@ final class BotBodyMotionTests: XCTestCase {
         XCTAssertGreaterThan(nod.offsetY, 0)
         XCTAssertLessThan(shake.yaw, 0)
         XCTAssertGreaterThan(greeting.rotation, 0)
-        XCTAssertNotEqual(greeting.wingFlap, 0)
+        XCTAssertNotEqual(greeting.accessoryRotation, 0)
         XCTAssertLessThan(celebration.offsetY, 0)
-        XCTAssertGreaterThan(celebration.applying(to: .init(), hasWings: false).eyeArch, 0.8)
+        XCTAssertGreaterThan(celebration.applying(to: .init()).eyeArch, 0.8)
         for animation in BotBodyAnimation.allCases {
             XCTAssertEqual(BotBodyMotion.pose(for: animation, elapsed: animation.duration), BotBodyPose())
         }

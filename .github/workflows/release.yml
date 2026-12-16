@@ -33,6 +33,6 @@ jobs:
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" \
             --verify-tag \
-            --title "BotAnimations $TAG" \
+            --title "BuddiesAnimations $TAG" \
             --generate-notes \
             "${flags[@]}"
