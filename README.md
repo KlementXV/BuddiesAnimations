@@ -13,13 +13,13 @@ Animated [Murmur](https://github.com/getumbrel/murmur) Buddies for SwiftUI. Each
 
 Requires iOS 17 or macOS 14, and a Swift 6 toolchain.
 
-In Xcode, choose **File → Add Package Dependencies…**, paste `https://github.com/KlementXV/BuddiesAnimations`, select the `main` branch and add the `BuddiesAnimations` product to your target.
+In Xcode, choose **File → Add Package Dependencies…**, paste `https://github.com/KlementXV/BuddiesAnimations` and add the `BuddiesAnimations` product to your target.
 
 In a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/KlementXV/BuddiesAnimations", branch: "main")
+    .package(url: "https://github.com/KlementXV/BuddiesAnimations", from: "2.0.0")
 ],
 targets: [
     .target(name: "MyApp", dependencies: ["BuddiesAnimations"])
